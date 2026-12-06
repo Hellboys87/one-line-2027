@@ -11,6 +11,21 @@ const SENTENCE =
 const MAX_TOTAL_CHARS = 200;
 const FALLBACK_OUTPUT_DIR = "/output";
 
+// A bold prediction cannot hedge: any of these words would soften the
+// claim into a guess, so the validator rejects them outright.
+const HEDGING_WORDS = [
+  "maybe",
+  "perhaps",
+  "possibly",
+  "probably",
+  "might",
+  "could",
+  "likely",
+  "unlikely",
+  "hopefully",
+  "arguably",
+] as const;
+
 function resolveOutputDir(): string {
   const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
   if (typeof fromEnv === "string" && fromEnv.trim().length > 0) {
@@ -38,6 +53,16 @@ function validateSentence(sentence: string): string {
   const sentenceEndings = sentence.match(/[.!?]/g) ?? [];
   if (sentenceEndings.length !== 1 || !sentence.endsWith(".")) {
     throw new Error("Entry must be exactly one sentence ending in a period.");
+  }
+  if (/[\r\n]/.test(sentence)) {
+    throw new Error("Entry must fit on a single line with no line breaks.");
+  }
+  const words = sentence.toLowerCase().match(/[a-z]+/g) ?? [];
+  const hedgingWord = HEDGING_WORDS.find((word) => words.includes(word));
+  if (hedgingWord !== undefined) {
+    throw new Error(
+      `Entry must not hedge: found "${hedgingWord}", state the prediction plainly.`,
+    );
   }
   return sentence;
 }
